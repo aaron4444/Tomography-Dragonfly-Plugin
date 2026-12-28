@@ -50,11 +50,6 @@ class Operator:
         self.ports = [p['name'] for p in self.spec.get('inputs') or [{'name': 'volume'}]]
         self.env = self.spec.get('tomviz_pipeline_env')
 
-    @property
-    def short_label(self):
-        """'3.1 Reconstruction: SART/SIRT + TV, tilted axis' -> 'SART/SIRT + TV, tilted axis'"""
-        return self.label.split(': ', 1)[-1]
-
 
 def find_operators(repo):
     if not repo:

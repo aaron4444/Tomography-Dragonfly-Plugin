@@ -86,6 +86,7 @@ class MainForm(OrsAbstractWindow):
         layout.addWidget(self.description)
         self.scroll = W.QScrollArea()
         self.scroll.setWidgetResizable(True)
+        self.scroll.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         layout.addWidget(self.scroll, 3)
 
         row = W.QHBoxLayout()
@@ -197,7 +198,7 @@ class MainForm(OrsAbstractWindow):
 
     def list_channels(self):
         """Datasets of the same size, which can be processed together with the chosen one."""
-        channel = self.channel()
+        channel, ticked = self.channel(), self.ticked()
         self.along.clear()
         if channel is not None:
             for other in Channel.getAllRepresentableInstances():
@@ -206,9 +207,15 @@ class MainForm(OrsAbstractWindow):
                         and other.getIsAvailableInContext(self.getImplementation())):
                     item = W.QListWidgetItem(other.getTitle(), self.along)
                     item.setData(QtCore.Qt.ItemDataRole.UserRole, other.getGUID())
-                    item.setCheckState(QtCore.Qt.CheckState.Unchecked)
+                    item.setCheckState(QtCore.Qt.CheckState.Checked if other.getGUID() in ticked
+                                       else QtCore.Qt.CheckState.Unchecked)
         self.along.setVisible(self.along.count() > 0)
         self.along_label.setVisible(self.along.count() > 0)
+
+    def ticked(self):
+        items = [self.along.item(i) for i in range(self.along.count())]
+        return [item.data(QtCore.Qt.ItemDataRole.UserRole) for item in items
+                if item.checkState() == QtCore.Qt.CheckState.Checked]
 
     def fill_geometry(self):
         """Axis direction, axis file and transforms that earlier steps found for this dataset."""
@@ -278,12 +285,7 @@ class MainForm(OrsAbstractWindow):
                 raise ValueError('This operator needs tilt angles. Enter first:last, such as '
                                  '-90:90, or choose a file.')
             chosen = [channel]
-            for i in range(self.along.count()):
-                item = self.along.item(i)
-                if item.checkState() == QtCore.Qt.CheckState.Checked:
-                    other = orsObj(item.data(QtCore.Qt.ItemDataRole.UserRole))
-                    if other is not None:
-                        chosen.append(other)
+            chosen += [other for other in map(orsObj, self.ticked()) if other is not None]
             folder = self.new_folder(operator.key)
             values = O.fill_run_files(operator, self.form.values(), folder)
             inputs = {operator.ports[0]: C.export(chosen, folder / 'data', operator.ports[0], angles)}
@@ -297,7 +299,8 @@ class MainForm(OrsAbstractWindow):
                 indent=1), encoding='utf-8')
             self.start({'action': 'run', 'operator': str(operator.path), 'parameters': values,
                         'inputs': inputs}, folder, operator=operator, values=values,
-                       before=C.get_geometry(channel), title=channel.getTitle())
+                       before=C.get_geometry(channel),
+                       steps=C.get_steps(channel) + [operator.label.split()[0]])
         except (ValueError, OSError) as exc:
             if folder is not None and self.process is None:
                 shutil.rmtree(folder, ignore_errors=True)
@@ -385,7 +388,7 @@ class MainForm(OrsAbstractWindow):
             if job['action'] == 'load':
                 title = item['name']
             else:
-                title = '%s - %s' % (item['name'], job['operator'].short_label)
+                title = ' '.join([item['name'], *job['steps']])       # such as Au_L 2.3 2.9 3.1
                 if item['port'] != 'volume':
                     title += ' (%s)' % item['port']
             channel = C.create(item, title)
@@ -393,6 +396,8 @@ class MainForm(OrsAbstractWindow):
                 C.set_geometry(channel, O.geometry_after(
                     job['operator'], job['values'], job['folder'], job['before'],
                     C.shape_of(channel)))
+            if job['action'] == 'run':
+                C.set_steps(channel, job['steps'])
             DatasetHelper.setDerivedNew(channel)
             channel.publish()
             made.append(channel)
@@ -403,6 +408,16 @@ class MainForm(OrsAbstractWindow):
             self.channel_box.updateComboBox()            # go on with the new tilt series
             self.channel_box.selectObject(made[0])
         self.channel_changed()
+        if made and made[0].getUserInfo(C.ANGLES):
+            # The next step goes on with the datasets made together here, not with older ones.
+            along = [channel.getGUID() for channel in made[1:]] if job['action'] == 'run' else []
+            for i in range(self.along.count()):
+                item = self.along.item(i)
+                ticked = item.data(QtCore.Qt.ItemDataRole.UserRole) in along
+                item.setCheckState(QtCore.Qt.CheckState.Checked if ticked
+                                   else QtCore.Qt.CheckState.Unchecked)
+                if ticked:
+                    self.along.scrollToItem(item)
 
     def cleanup(self):
         if self.process is not None:

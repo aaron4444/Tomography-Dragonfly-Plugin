@@ -5,6 +5,7 @@ import numpy as np
 from ORSModel import createChannelFromNumpyArray
 
 ANGLES, GEOMETRY, ARRAY = 'HXN_TILT_ANGLES', 'HXN_GEOMETRY', 'HXN_ARRAY'
+STEPS = 'HXN_STEPS'
 
 
 def shape_of(channel):
@@ -35,6 +36,15 @@ def get_geometry(channel):
 
 def set_geometry(channel, geometry):
     channel.setUserInfo(GEOMETRY, json.dumps(geometry))
+
+
+def get_steps(channel):
+    """Numbers of the operators that made this dataset, in order."""
+    return _info(channel, STEPS) or []
+
+
+def set_steps(channel, steps):
+    channel.setUserInfo(STEPS, json.dumps(steps))
 
 
 def array_name(channel):

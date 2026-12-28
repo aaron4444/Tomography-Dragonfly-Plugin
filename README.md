@@ -32,6 +32,7 @@ changes the folder. To remove the plugin, delete `HXNTomography_4e0b...` from
    file (`.txt`, `.npy`, or `.csv` with a column Theta, Angle or Tilt). Slices (Z) are the tilts.
 2. Tick datasets under **Process along** to align them exactly like the chosen one.
 3. Choose an operator and run it. Results are new datasets; the input is never changed.
+   Their names list the steps: `Au_L 1.2b 2.2 2.3`.
 
 A usual run: 1.2b Clean, 2.2 MLL Stage Scaling Fix (MLL data), 2.3 Pre-alignment, 2.9 Projection
 Matching, 3.1 with "Accelerated SIRT". The axis file and transforms pass from step to step.
@@ -48,8 +49,10 @@ work with the dataset: later steps read the axis file and transforms from there.
 1. Choose the volume. A new reconstruction is chosen for you.
 2. Click **Otsu** for a threshold, or type limits. **Smallest piece** removes specks.
 3. Create a ROI, a MultiROI with one label per connected piece, or a MultiROI in which touching
-   objects are cut apart (watershed). If objects are cut into too many parts, raise **Object
-   spacing**; if they stay joined, lower it.
+   objects are cut apart (watershed). **Separate at** "Narrow places" suits solid objects that touch.
+   "Dark gaps" suits closely packed particles, one per bright spot, such as a nanoparticle lattice.
+   If objects are cut into too many parts, raise **Object spacing**; if they stay joined, lower it.
+   Check the result by eye: sizes depend on the threshold.
 
 **Segmentation Wizard (AI)...** opens Dragonfly's own wizard with the chosen volume, for data that a
 threshold can't separate. It may need its own Dragonfly license.
@@ -59,6 +62,7 @@ threshold can't separate. It may need its own Dragonfly license.
 - The interactive panels (such as the side-by-side comparison in 3.8). The operators run with the
   settings you enter.
 - The segmentation (4.x) and other (5.x) operators of Tomviz-HXN-Functions.
+- The Scan button of 2.2: enter the values of the stage fit yourself.
 - Scan IDs: 1.6 to 1.8 match images by tilt angle.
 
 ## License

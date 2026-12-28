@@ -39,7 +39,8 @@ class ParameterForm(W.QWidget):
             editor = self.fields[p['name']] = self._editor(p)
             label = self.labels[p['name']] = W.QLabel(p.get('label', p['name']))
             label.setWordWrap(True)
-            label.setFixedWidth(170)
+            label.setFixedWidth(130)
+            getattr(editor, 'edit', editor).setMinimumWidth(40)   # fits a narrow dock
             tip = ('%s\n(%s)' % (p.get('description', ''), p['name'])).strip()
             label.setToolTip(tip)
             editor.setToolTip(tip)

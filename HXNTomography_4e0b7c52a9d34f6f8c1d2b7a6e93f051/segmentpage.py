@@ -35,13 +35,20 @@ class SegmentPage(W.QWidget):
         self.distance.setValue(5)
         self.distance.setSuffix(' voxels')
         self.distance.setToolTip('For separating: least distance between the centers of two objects. '
-                                 'Smaller values cut more.')
+                                 'Smaller values cut more. For a lattice: less than half its '
+                                 'spacing.')
         form.addRow('Object spacing', self.distance)
+        self.method = W.QComboBox()
+        self.method.addItems(['Narrow places', 'Dark gaps'])
+        self.method.setToolTip('Narrow places: for solid objects that touch.\n'
+                               'Dark gaps: one object per bright spot, for closely packed particles.')
+        self.method.currentIndexChanged.connect(lambda i: self.distance.setValue((5, 2)[i]))
+        form.addRow('Separate at', self.method)
         for text, tip, action in (
                 ('Create ROI', 'Everything between the limits', self.make_roi),
                 ('Label connected pieces', 'MultiROI with one label per connected piece',
                  self.make_labels),
-                ('Separate touching objects', 'MultiROI from a watershed on the distance map',
+                ('Separate touching objects', 'MultiROI from a watershed',
                  self.make_separated),
                 ('Segmentation Wizard (AI)...', 'Dragonfly\'s own tool: paint examples and train',
                  self.open_wizard)):
@@ -128,7 +135,9 @@ class SegmentPage(W.QWidget):
 
     def make_separated(self):
         from . import segmentation as G
-        return self._make_multi(lambda roi: G.separate(roi, self.distance.value()), ' - separated')
+        return self._make_multi(lambda roi: G.separate(
+            roi, self.distance.value(), self.channel() if self.method.currentIndex() else None),
+            ' - separated')
 
     def open_wizard(self):
         name = 'OrsSegmentationWizard_9d380f1a93c611e9ac0ec86000a21918'

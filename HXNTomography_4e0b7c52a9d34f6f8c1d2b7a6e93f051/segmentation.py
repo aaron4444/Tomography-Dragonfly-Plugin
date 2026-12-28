@@ -33,24 +33,36 @@ def label(roi):
     return labels
 
 
-def _seeds(mask, distance):
-    """One seed per object: maxima of the depth inside the mask, at least `distance` apart."""
+def _seeds(mask, distance, image=None):
+    """One seed per object, and the map it was found in: maxima at least `distance` apart of the
+    depth inside the mask or, with an image, of its brightness."""
     from scipy import ndimage
     from skimage.feature import peak_local_max
-    depth = ndimage.distance_transform_edt(np.pad(mask, 1))[1:-1, 1:-1, 1:-1]
-    smooth = ndimage.gaussian_filter(depth, 1)
+    if image is None:
+        height = ndimage.distance_transform_edt(np.pad(mask, 1))[1:-1, 1:-1, 1:-1]
+        smooth = ndimage.gaussian_filter(height, 1)
+    else:
+        height = smooth = ndimage.gaussian_filter(np.nan_to_num(image.astype(np.float32)), 0.7)
+        height = height - height[mask].min()
+    height = np.where(mask, height, 0)
+    # A piece without a maximum of its own would get no label, so look in every piece.
     pieces = ndimage.label(mask)[0]
-    peaks = peak_local_max(smooth, min_distance=max(int(distance), 1), labels=pieces,
-                           exclude_border=False)
+    peaks = peak_local_max(smooth, min_distance=max(int(distance), 1), exclude_border=False,
+                           labels=pieces if image is None else mask.astype(np.uint8))
+    if image is not None:
+        without = np.setdiff1d(np.arange(1, pieces.max() + 1), pieces[tuple(peaks.T)])
+        if len(without):
+            peaks = np.vstack([peaks, ndimage.maximum_position(smooth, pieces, without)]).astype(int)
     seeds = np.zeros(mask.shape, np.uint32)
     seeds[tuple(peaks.T)] = np.arange(1, len(peaks) + 1)
-    return seeds, depth
+    return seeds, height
 
 
-def separate(roi, distance):
-    """MultiROI of touching objects, cut apart by Dragonfly's watershed."""
+def separate(roi, distance, image=None):
+    """MultiROI of touching objects, cut apart by Dragonfly's watershed: at the narrow places or,
+    with an image (a channel), at the dark ones."""
     mask = np.array(roi.getNDArray()) > 0
-    seeds, depth = _seeds(mask, distance)
+    seeds, height = _seeds(mask, distance, None if image is None else np.array(image.getNDArray()))
     temporary = []
 
     def channel(array):
@@ -61,7 +73,7 @@ def separate(roi, distance):
         return c
     try:
         # The watershed follows the edge map: high where objects touch.
-        edges = channel((np.sqrt(3) * (depth.max() - depth) / depth.max() * 1000).astype(np.uint16))
+        edges = channel(((height.max() - height) / height.max() * 10000).astype(np.uint16))
         start = MultiROI()
         temporary.append(start)
         start.copyShapeFromStructuredGrid(roi)
