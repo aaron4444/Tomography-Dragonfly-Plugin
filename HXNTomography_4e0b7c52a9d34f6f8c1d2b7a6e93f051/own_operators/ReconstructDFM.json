@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 2,
+  "name": "ReconstructDFM",
+  "label": "3.10 Reconstruction: Direct Fourier (DFM), tilted axis",
+  "description": "Direct Fourier Method of Tomviz: puts the Fourier transform of every projection into the 3D transform and inverts it. Fast, no iterations and nothing to tune, but gaps between the tilts are left empty: noise and streaks are stronger than with 3.1. Use the aligned tilt series.",
+  "supportsCancel": true,
+  "inputs": [
+    {
+      "name": "volume",
+      "type": "ImageData"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "volume",
+      "type": "Volume"
+    }
+  ],
+  "parameters": [
+    {
+      "name": "rotation_axis",
+      "label": "Rotation axis lies along",
+      "description": "Direction of the tilt (rotation) axis in the array. A TIFF-loaded stack with a vertical axis is Array Y; tomviz's own tilt-series convention is Array X.",
+      "type": "enumeration",
+      "default": 1,
+      "options": [
+        {
+          "Array Y (vertical axis, TIFF-loaded stack)": 0
+        },
+        {
+          "Array X (tomviz convention)": 1
+        }
+      ]
+    },
+    {
+      "name": "axis_file",
+      "label": "rotation_axis.json (blank = middle of the image)",
+      "type": "file",
+      "default": ""
+    },
+    {
+      "name": "manual_axis",
+      "label": "Use manual axis values instead",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "name": "rotation_center",
+      "label": "Manual center (px at reference row, -1 = middle)",
+      "type": "double",
+      "default": -1.0,
+      "minimum": -1.0,
+      "maximum": 100000.0,
+      "precision": 3
+    },
+    {
+      "name": "axis_tilt_deg",
+      "label": "Manual axis tilt (deg)",
+      "type": "double",
+      "default": 0.0,
+      "minimum": -89.0,
+      "maximum": 89.0,
+      "precision": 3
+    },
+    {
+      "name": "axis_reference_row",
+      "label": "Manual reference row (-1 = middle)",
+      "type": "double",
+      "default": -1.0,
+      "minimum": -1.0,
+      "maximum": 100000.0,
+      "precision": 1
+    },
+    {
+      "name": "positivity",
+      "label": "Set negative values to 0",
+      "description": "Off keeps the result of the method as it is.",
+      "type": "bool",
+      "default": false
+    }
+  ]
+}

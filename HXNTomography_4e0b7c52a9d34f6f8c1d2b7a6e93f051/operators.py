@@ -9,6 +9,7 @@ import numpy as np
 SETTINGS = Path.home() / '.hxn_tomography_dragonfly.json'
 SECTIONS = ('1', '2', '3')              # pre-processing, alignment, reconstruction
 HIDDEN = ('code_dir',)                  # filled in by setup_operators.py
+OWN = Path(__file__).with_name('own_operators')     # comes with the plugin
 FIRST = 'ReconstructTiltedTV'
 
 # Files an operator can write. Blank fields get a name in the folder of the run.
@@ -58,7 +59,7 @@ def find_operators(repo):
     if not folder.is_dir():
         raise ValueError('No operators in %s. Choose the Tomviz-HXN-Functions folder and run its '
                          'setup_operators.py once.' % folder)
-    found = [Operator(p) for p in folder.glob('*.json')]
+    found = {p.stem: Operator(p) for p in [*OWN.glob('*.json'), *folder.glob('*.json')]}.values()
     return sorted((o for o in found if o.label.startswith(SECTIONS)), key=lambda o: o.label)
 
 

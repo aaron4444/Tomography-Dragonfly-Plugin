@@ -8,7 +8,7 @@ A plugin for Dragonfly 3D World that adds a panel with three tabs:
 - **Segment** turns a volume into a ROI or MultiROI with Dragonfly's own functions.
 - **Pipeline** chains steps of both, saves them as a file and runs them in one go.
 
-The operators are not copied into this repository. The panel reads them from your
+These operators are not copied into this repository. The panel reads them from your
 Tomviz-HXN-Functions folder and runs them in their own pixi environments, outside Dragonfly's Python.
 
 ## Needs
@@ -58,6 +58,12 @@ work with the dataset: later steps read the axis file and transforms from there.
 **Segmentation Wizard (AI)...** opens Dragonfly's own wizard with the chosen volume, for data that a
 threshold can't separate. It may need its own Dragonfly license.
 
+**3.10 Direct Fourier (DFM)** comes with this plugin (`own_operators`). It is the Direct Fourier
+Reconstruction of Tomviz, with the same result, but it also takes the axis position and tilt that
+the steps before it found. It needs no GPU and takes seconds. Gaps between tilts stay empty, so noise
+and streaks are stronger than with 3.1, and values can be negative. It does not use the mask of
+areas that were outside the image before alignment.
+
 ## Pipeline
 
 1. Collect the steps: set up an operator and click **Add to pipeline** (nothing has to run yet), or
@@ -88,4 +94,5 @@ threshold can't separate. It may need its own Dragonfly license.
 
 ## License
 
-GPL-3.0, like Tomviz-HXN-Functions. Dragonfly is a product of Comet and is not part of this project.
+GPL-3.0, like Tomviz-HXN-Functions. `ReconstructDFM.py` is derived from Tomviz (BSD license, in
+`own_operators/LICENSE-Tomviz.txt`). Dragonfly is a product of Comet and is not part of this project.
