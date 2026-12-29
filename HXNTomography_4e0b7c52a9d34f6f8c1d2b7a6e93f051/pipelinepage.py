@@ -24,6 +24,25 @@ class PipelinePage(W.QWidget):
         self.start_label = W.QLabel()
         self.start_label.setWordWrap(True)
         layout.addWidget(self.start_label)
+        self.second = {}                                 # port: (row, chooser)
+        for port in P.SECOND:
+            row = W.QWidget()
+            line = W.QHBoxLayout(row)
+            line.setContentsMargins(0, 0, 0, 0)
+            box = main._channel_picker()
+            box.setToolTip('As it was measured, not aligned.')
+            line.addWidget(W.QLabel('%s dataset' % port.capitalize()))
+            line.addWidget(box, 1)
+            row.setVisible(False)
+            layout.addWidget(row)
+            self.second[port] = row, box
+        self.presets = W.QPushButton('Presets')
+        self.presets.setToolTip('Suggested steps for XRF, for phase, and for both together')
+        menu = W.QMenu(self.presets)
+        for name, path in P.presets():
+            menu.addAction(name, lambda p=path: self.attempt(lambda: self.open(p)))
+        self.presets.setMenu(menu)
+        layout.addWidget(self.presets)
         self.list = W.QListWidget()
         self.list.setDragDropMode(W.QAbstractItemView.DragDropMode.InternalMove)
         self.list.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -31,7 +50,8 @@ class PipelinePage(W.QWidget):
                              'double-click to change settings.')
         self.list.itemDoubleClicked.connect(lambda _: self.attempt(self.edit))
         layout.addWidget(self.list, 2)
-        self.editing = []
+        self.list.itemChanged.connect(lambda _: self.show_second())
+        self.editing = [self.presets]
         for buttons in (
                 (('Take from dataset', 'The steps that made the dataset chosen under Reconstruct',
                   self.take),
@@ -101,7 +121,16 @@ class PipelinePage(W.QWidget):
                       & ~QtCore.Qt.ItemFlag.ItemIsDropEnabled)
         item.setCheckState(UNCHECKED if step.get('skip') else CHECKED)
         self.list.addItem(item)
+        self.show_second()
         self.message.setText('\n'.join(['%d steps' % self.list.count(), *P.warnings(self.steps())]))
+
+    def show_second(self):
+        """The chooser for a second dataset only when a ticked step needs one."""
+        needed = P.second_inputs(self.steps(), self.main.operators)
+        for port, (row, box) in self.second.items():
+            if row.isHidden() == (port in needed):
+                row.setVisible(port in needed)
+                box.updateComboBox()
 
     def replace(self, steps, notes=()):
         self.list.clear()
@@ -112,10 +141,12 @@ class PipelinePage(W.QWidget):
     def clear(self):
         self.list.clear()
         self.message.clear()
+        self.show_second()
 
     def remove(self):
         if self.list.currentRow() >= 0:
             self.list.takeItem(self.list.currentRow())
+            self.show_second()
 
     def edit(self):
         item = self.list.currentItem()
@@ -187,7 +218,10 @@ class PipelinePage(W.QWidget):
         path = W.QFileDialog.getOpenFileName(self, 'Load pipeline', str(self._folder()),
                                              'Pipelines (*.json)')[0]
         if path:
-            self.replace(*P.load(path, self.main.operators))
+            self.open(path)
+
+    def open(self, path):
+        self.replace(*P.load(path, self.main.operators))
 
     # ------------------------------------------------------------ running
 
@@ -227,13 +261,22 @@ class PipelinePage(W.QWidget):
                     raise ValueError('Reconstruction needs tilt angles. Enter them under '
                                      'Reconstruct.')
                 angles = False
+        second = {}
+        for port in P.second_inputs(steps, main.operators):
+            other = self.second[port][1].getSelectedObject()
+            if other is None or other.getGUID() == channel.getGUID():
+                raise ValueError('Choose the %s dataset above the list. The dataset under '
+                                 'Reconstruct is the element map.' % port)
+            second[port] = other.getGUID()
         start = [channel.getGUID(), *main.ticked()]
-        self.current = {'steps': steps, 'next': 0, 'series': start, 'latest': start}
+        self.current = {'steps': steps, 'next': 0, 'series': start, 'latest': start,
+                        'second': second}
         self.set_running(True)
         self.advance()
 
     def set_running(self, running):
-        for widget in (self.list, self.run_button, *self.editing):
+        for widget in (self.list, self.run_button, *self.editing,
+                       *(row for row, _ in self.second.values())):
             widget.setEnabled(not running)
         self.cancel_button.setEnabled(running)
         self.main.set_busy(running)
@@ -252,7 +295,9 @@ class PipelinePage(W.QWidget):
             operator = self.operator(step)
             volume = operator is None or P.on_volume(operator)
             data = [orsObj(guid) for guid in run['latest' if volume else 'series']]
-            if None in data:
+            extra = {port: orsObj(run['second'][port])
+                     for port in (operator.ports[1:] if operator else ())}
+            if None in data or None in extra.values():
                 raise ValueError('A dataset that this step needs was deleted.')
             if operator is None:
                 W.QApplication.processEvents(
@@ -261,7 +306,7 @@ class PipelinePage(W.QWidget):
                 self.step_done([])
             else:
                 values = P.step_values(operator, step, C.get_geometry(data[0]))
-                self.main.launch(data[0], data[1:], operator, values)
+                self.main.launch(data[0], data[1:], operator, values, extra)
         except Exception as exc:                         # shown here, and the run ends
             self.fail(str(exc) or repr(exc))
 

@@ -2,7 +2,7 @@
 
 Runs the operators of Tomviz-HXN-Functions (the ones made for Tomviz) on Dragonfly datasets.
 """
-__version__ = '1.2.0'
+__version__ = '1.3.0'
 
 from ORSServiceClass.OrsPlugin.orsPlugin import OrsPlugin
 from ORSServiceClass.OrsPlugin.uidescriptor import UIDescriptor

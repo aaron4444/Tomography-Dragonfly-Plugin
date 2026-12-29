@@ -10,6 +10,8 @@ from . import operators as O
 
 FORMAT = 'HXN Tomography pipeline'
 CARRIED = ('axis_file', 'transforms_file')
+SECOND = ('phase',)                     # second inputs that are chosen in the Pipeline tab
+PRESETS = Path(__file__).with_name('presets')
 SEGMENT = {'roi': 'ROI', 'pieces': 'Label connected pieces', 'separated': 'Separate touching objects'}
 SEGMENT_DEFAULTS = {'make': 'roi', 'lower': 'otsu', 'upper': None, 'smallest': 20, 'distance': 5,
                     'dark_gaps': False}
@@ -28,9 +30,15 @@ def operator_step(operator, values, geometry):
 
 
 def check_operator(operator):
-    if len(operator.ports) > 1:
+    if set(operator.ports[1:]) - set(SECOND):
         raise ValueError('%s needs a second dataset, so it can\'t be part of a pipeline.'
                          % operator.label)
+
+
+def second_inputs(steps, operators):
+    """Names of the second inputs that the ticked steps need."""
+    ports = {o.key: o.ports[1:] for o in operators}
+    return sorted({p for s in steps if not s.get('skip') for p in ports.get(s.get('operator'), [])})
 
 
 def step_values(operator, step, geometry):
@@ -78,13 +86,18 @@ def describe(step, operator=None):
 
 
 def warnings(steps):
-    """Different axis directions in one pipeline are nearly always a mistake."""
+    """Orders and settings that are nearly always a mistake."""
+    notes = []
     axes = {s['parameters']['rotation_axis'] for s in steps
             if not s.get('skip') and 'rotation_axis' in s.get('parameters', {})}
     turned = any(s.get('operator') == 'transpose' for s in steps)
     if len(axes) > 1 and not turned:
-        return ['The steps have different settings for "Rotation axis lies along".']
-    return []
+        notes.append('The steps have different settings for "Rotation axis lies along".')
+    ticked = [s.get('operator') for s in steps if not s.get('skip')]
+    if 'MatchXRFPhase' in ticked[1:]:
+        notes.append('Matching XRF and phase should be the first step: the phase is taken as it '
+                     'was measured.')
+    return notes
 
 
 # ---------------------------------------------------------------- files
@@ -130,7 +143,15 @@ def load(path, operators):
         steps.append(step)
     if not steps:
         raise ValueError('There are no steps in %s' % path)
+    if data.get('note'):
+        notes.insert(0, data['note'])
     return steps, notes
+
+
+def presets():
+    """(name, path) of the pipelines that come with the plugin."""
+    return [(json.loads(p.read_text(encoding='utf-8'))['name'], p)
+            for p in sorted(PRESETS.glob('*.json'))]
 
 
 # ---------------------------------------------------------------- steps of an existing dataset

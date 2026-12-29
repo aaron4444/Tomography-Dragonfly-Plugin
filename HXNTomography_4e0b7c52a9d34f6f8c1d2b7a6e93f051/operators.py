@@ -48,6 +48,7 @@ class Operator:
         self.label = self.spec.get('label', self.key)
         self.parameters = [p for p in self.spec.get('parameters', []) if p['name'] not in HIDDEN]
         self.names = [p['name'] for p in self.parameters]
+        self.uses_code = any(p['name'] == 'code_dir' for p in self.spec.get('parameters', []))
         self.ports = [p['name'] for p in self.spec.get('inputs') or [{'name': 'volume'}]]
         self.env = self.spec.get('tomviz_pipeline_env')
 

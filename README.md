@@ -64,6 +64,9 @@ the steps before it found. It needs no GPU and takes seconds. Gaps between tilts
 and streaks are stronger than with 3.1, and values can be negative. It does not use the mask of
 areas that were outside the image before alignment.
 
+**1.0 Match XRF and Phase** also comes with this plugin. It uses the matching of 1.7 from your
+Tomviz-HXN-Functions folder.
+
 ## Pipeline
 
 1. Collect the steps: set up an operator and click **Add to pipeline** (nothing has to run yet), or
@@ -82,7 +85,30 @@ areas that were outside the image before alignment.
   ones and run again.
 - **Check the settings that belong to one scan** before you use a pipeline on another, such as the
   angle offset and scaling of 2.2.
-- Operators that need a second dataset (1.6, 1.7, 1.8, 3.9b) can't be part of a pipeline.
+- Operators that need a second dataset (1.6, 1.7, 1.8, 3.9b) can't be part of a pipeline. The
+  exception is 1.0, which takes the phase chosen in the Pipeline tab.
+
+### Presets
+
+**Presets** in the Pipeline tab fills the list with suggested steps. Change them as you like and save
+your own version.
+
+| Preset | Steps |
+|---|---|
+| XRF | 1.2b Clean, 2.2 MLL fix (off), 2.3 Pre-alignment, 2.9 Projection Matching, 3.1 Accelerated SIRT, ROI (off) |
+| Phase only | 1.2b Clean, 2.2 MLL fix (off), 2.4 Align Stack, 2.9 Projection Matching (axis tilt up to about 1 degree), 3.1 Accelerated SIRT, ROI (off) |
+| XRF and phase, registered | 1.0 Match XRF and Phase, then the steps of XRF for all of them together |
+
+- **2.2 is off** because its angle offset and scaling belong to one beamtime. For MLL data,
+  double-click it, enter your values and tick it.
+- **XRF and phase, registered:** under Reconstruct choose a strong element that stays inside the image
+  at every tilt, and tick the other elements. Choose the phase at the top of the Pipeline tab. Both
+  as measured. 1.0 corrects the shift between them at every tilt, puts them on one grid (the smaller
+  pixel, the common field of view) and leaves out tilts where the phase does not look like the maps.
+  The element then leads the alignment, and the phase gets exactly the same moves.
+- **Use the registered preset whenever there is XRF.** Phase often lacks its slow variations, so its
+  center of mass is a poor guide. In tests, phase alone aligned well on a chip but not on a sample of
+  nanoparticle lattices, where the registered preset worked. Check the result of "Phase only" by eye.
 
 ## Not included
 
@@ -90,7 +116,7 @@ areas that were outside the image before alignment.
   settings you enter.
 - The segmentation (4.x) and other (5.x) operators of Tomviz-HXN-Functions.
 - The Scan button of 2.2: enter the values of the stage fit yourself.
-- Scan IDs: 1.6 to 1.8 match images by tilt angle.
+- Scan IDs: 1.0 and 1.6 to 1.8 match images by tilt angle.
 
 ## License
 

@@ -333,6 +333,8 @@ class MainForm(OrsAbstractWindow):
         folder = self.new_folder(operator.key)
         try:
             values = O.fill_run_files(operator, form_values, folder)
+            if operator.path.parent == O.OWN and operator.uses_code:
+                values['code_dir'] = str(Path(self.settings['repo']) / 'tomo_recon')
             inputs = {operator.ports[0]: C.export([channel, *along], folder / 'data',
                                                   operator.ports[0], angles)}
             for port, other in (extra or {}).items():
@@ -487,6 +489,7 @@ class MainForm(OrsAbstractWindow):
                 process.waitForFinished(3000)
             shutil.rmtree(self.job['folder'] / 'data', ignore_errors=True)
             self.process = None
-        for box in (self.channel_box, self.segment.channel_box, *self.extra_inputs.values()):
+        for box in (self.channel_box, self.segment.channel_box, *self.extra_inputs.values(),
+                    *(box for _, box in self.pipeline.second.values())):
             box.cleanup()
         super().cleanup()

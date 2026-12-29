@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 2,
+  "name": "MatchXRFPhase",
+  "label": "1.0 Pre-processing: Match XRF and Phase (one grid)",
+  "description": "Puts element maps and the ptychography phase of the same scans on one grid and corrects the shift between them at every tilt. From then on all steps can move them together. Choose an element map as the dataset, tick the other elements, and choose the phase as the second input. Use it first, on the data as measured.",
+  "supportsCancel": true,
+  "inputs": [
+    {
+      "name": "volume",
+      "type": "TiltSeries"
+    },
+    {
+      "name": "phase",
+      "type": "TiltSeries"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "volume",
+      "type": "TiltSeries"
+    }
+  ],
+  "parameters": [
+    {
+      "name": "pixel",
+      "label": "Pixel size",
+      "description": "The smaller one keeps the resolution of the phase; the maps are interpolated.",
+      "type": "enumeration",
+      "default": 0,
+      "options": [
+        {
+          "The smaller one of the two": 0
+        },
+        {
+          "That of the element maps": 1
+        }
+      ]
+    },
+    {
+      "name": "correct_shift",
+      "label": "Correct the shift at every tilt",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "name": "max_shift",
+      "label": "Largest shift (pixels of the maps)",
+      "type": "double",
+      "default": 10.0,
+      "minimum": 1.0,
+      "maximum": 100.0,
+      "precision": 1
+    },
+    {
+      "name": "remove_failed",
+      "label": "Leave out tilts where the phase does not match the maps",
+      "description": "Such as a failed ptychography reconstruction.",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "name": "code_dir",
+      "label": "Code folder (tomo_recon)",
+      "type": "directory",
+      "default": ""
+    }
+  ]
+}

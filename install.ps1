@@ -9,7 +9,7 @@ foreach ($root in $roots) {
     $target = Join-Path $root.FullName $name
     New-Item -ItemType Directory -Force $target | Out-Null
     Copy-Item "$PSScriptRoot\$name\*.py" $target -Force
-    Copy-Item "$PSScriptRoot\$name\own_operators" $target -Recurse -Force
+    Copy-Item "$PSScriptRoot\$name\own_operators", "$PSScriptRoot\$name\presets" $target -Recurse -Force
     "Installed in $target"
 }
 if ($Operators) {

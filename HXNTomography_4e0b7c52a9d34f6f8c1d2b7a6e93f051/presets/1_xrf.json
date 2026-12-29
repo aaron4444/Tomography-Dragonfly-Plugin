@@ -1,0 +1,99 @@
+{
+ "format": "HXN Tomography pipeline",
+ "version": 1,
+ "name": "XRF",
+ "note": "Under Reconstruct, choose a strong element that is inside the image at every tilt, and tick the others. 2.2 is off because its values belong to one beamtime: for MLL data, double-click it, enter your angle offset and scaling_Z, and tick it. The last step, a ROI from an Otsu threshold, is optional.",
+ "steps": [
+  {
+   "operator": "CleanTiltSeries",
+   "label": "1.2b Pre-processing: Clean Tilt Series (phase background, brightness)",
+   "parameters": {
+    "rotation_axis": 1,
+    "flatten_phase": true,
+    "smooth_along": 6.0,
+    "equalize": true,
+    "remove_cut_off": false,
+    "cut_off_limit": 0.15
+   }
+  },
+  {
+   "operator": "MLLStageFix",
+   "label": "2.2 Alignment: MLL Stage Scaling Fix",
+   "parameters": {
+    "rotation_axis": 1,
+    "angle_shift": 0.0,
+    "scaling_X": 1.0,
+    "scaling_Z": 1.0
+   },
+   "skip": true
+  },
+  {
+   "operator": "AlignCoMCrossCorrelation",
+   "label": "2.3 Alignment: Pre-alignment (cross-correlation + center of mass)",
+   "parameters": {
+    "rotation_axis": 1,
+    "align_vertical": true,
+    "align_horizontal": true,
+    "max_vertical_shift": 20.0,
+    "vertical_iterations": 4,
+    "background": "0",
+    "interpolation": 2,
+    "align_all_channels": true,
+    "clip_nonnegative": true,
+    "replace_nonfinite": true,
+    "threads": 2,
+    "save_transforms": ""
+   }
+  },
+  {
+   "operator": "ProjectionMatching",
+   "label": "2.9 Alignment: Refine by Projection Matching",
+   "parameters": {
+    "rotation_axis": 1,
+    "start": 0,
+    "tilt_range": 6.0,
+    "rounds": 10,
+    "iterations": 30,
+    "max_step": 2.0,
+    "clip_nonnegative": true,
+    "save_dir": ""
+   }
+  },
+  {
+   "operator": "ReconstructTiltedTV",
+   "label": "3.1 Reconstruction: SART/SIRT + TV, tilted axis",
+   "parameters": {
+    "selected_scalars": null,
+    "rotation_axis": 1,
+    "algorithm": 2,
+    "n_iter": 30,
+    "relaxation": 0.5,
+    "tv_weight": 0.0001,
+    "tv_iterations": 5,
+    "tv_step": 0.05,
+    "positivity": true,
+    "output_size": 0,
+    "device": 0,
+    "manual_axis": false,
+    "rotation_center": -1.0,
+    "axis_tilt_deg": 0.0,
+    "axis_reference_row": -1.0,
+    "mask_margin": 2.0,
+    "replace_nonfinite": true,
+    "save_every": 0,
+    "save_dir": ""
+   }
+  },
+  {
+   "segment": {
+    "make": "roi",
+    "lower": "otsu",
+    "upper": null,
+    "smallest": 20,
+    "distance": 5,
+    "dark_gaps": false
+   },
+   "skip": true
+  }
+ ]
+}
