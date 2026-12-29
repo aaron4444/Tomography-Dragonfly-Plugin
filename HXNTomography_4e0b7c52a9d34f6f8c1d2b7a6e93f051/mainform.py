@@ -17,8 +17,10 @@ from PyQt6 import QtCore, QtWidgets as W
 
 from . import channels as C
 from . import operators as O
-from .segmentpage import SegmentPage
+from . import pipeline as P
 from .parameterform import ParameterForm
+from .pipelinepage import PipelinePage
+from .segmentpage import SegmentPage
 
 PLUGIN = 'HXNTomography_4e0b7c52a9d34f6f8c1d2b7a6e93f051'
 GEOMETRY = ('rotation_axis', 'axis_file', 'transforms_file')
@@ -46,6 +48,7 @@ class MainForm(OrsAbstractWindow):
         self.tabs.addTab(page, 'Reconstruct')
         self.segment = SegmentPage(self._channel_picker())
         self.tabs.addTab(self.segment, 'Segment')
+        self.segment.add_to_pipeline = self.add_segment_step
         layout = W.QVBoxLayout(page)
 
         box = W.QGroupBox('Data')
@@ -100,6 +103,10 @@ class MainForm(OrsAbstractWindow):
         for button in (self.run_button, self.cancel_button, defaults):
             row.addWidget(button)
         layout.addLayout(row)
+        add = W.QPushButton('Add to pipeline')
+        add.setToolTip('Adds this operator with these settings as the next step in the Pipeline tab.')
+        add.clicked.connect(self.add_step)
+        layout.addWidget(add)
         self.log = W.QPlainTextEdit(readOnly=True)
         self.log.setMaximumBlockCount(5000)
         layout.addWidget(self.log, 1)
@@ -110,6 +117,9 @@ class MainForm(OrsAbstractWindow):
             button.clicked.connect(lambda _, n=name: self.choose_folder(n))
             row.addWidget(button)
         layout.addLayout(row)
+        self.pipeline = PipelinePage(self)
+        self.tabs.addTab(self.pipeline, 'Pipeline')
+        self.tabs.currentChanged.connect(lambda _: self.pipeline.show_start())
 
     def _channel_picker(self):
         box = OrsObjectClassComboBox(self)
@@ -148,7 +158,8 @@ class MainForm(OrsAbstractWindow):
             self.saved_values[self.operator.key] = self.form.values()
         index = self.operator_box.currentIndex()
         self.operator = self.operators[index] if 0 <= index < len(self.operators) else None
-        self.run_button.setEnabled(self.operator is not None and self.process is None)
+        self.run_button.setEnabled(self.operator is not None and self.process is None
+                                   and self.pipeline.current is None)
         for box in self.extra_inputs.values():
             self.data_form.removeRow(box)
         self.extra_inputs = {}
@@ -179,6 +190,25 @@ class MainForm(OrsAbstractWindow):
             O.save_settings(self.settings)
             if name == 'repo':
                 self.load_operators()
+
+    # ------------------------------------------------------------ pipeline
+
+    def add_step(self):
+        if self.operator is None or self.pipeline.current is not None:
+            return
+        channel = self.channel()
+        geometry = C.get_geometry(channel) if channel is not None else {}
+        try:
+            self.pipeline.add(P.operator_step(self.operator, self.form.values(), geometry))
+        except ValueError as exc:
+            return self.complain(str(exc))
+        self.write('Added to the pipeline: %s\n' % self.pipeline.message.text())
+
+    def add_segment_step(self, settings):
+        if self.pipeline.current is not None:
+            raise ValueError('The pipeline is running.')
+        self.pipeline.add({'segment': settings})
+        return 'Added to the pipeline: ' + self.pipeline.message.text()
 
     # ------------------------------------------------------------ data
 
@@ -272,39 +302,51 @@ class MainForm(OrsAbstractWindow):
                 self.complain(str(exc))
 
     def run(self):
-        folder = None
         try:
-            channel, operator = self.channel(), self.operator
+            channel = self.channel()
             if channel is None:
                 raise ValueError('Choose a dataset first.')
             if not self.apply_angles():
                 return
-            angles = C.get_angles(channel)
-            kinds = {p['name']: p['type'] for p in operator.spec.get('inputs') or []}
-            if angles is None and (kinds.get('volume') == 'TiltSeries' or operator.label[0] == '3'):
-                raise ValueError('This operator needs tilt angles. Enter first:last, such as '
-                                 '-90:90, or choose a file.')
-            chosen = [channel]
-            chosen += [other for other in map(orsObj, self.ticked()) if other is not None]
-            folder = self.new_folder(operator.key)
-            values = O.fill_run_files(operator, self.form.values(), folder)
-            inputs = {operator.ports[0]: C.export(chosen, folder / 'data', operator.ports[0], angles)}
-            for port, box in self.extra_inputs.items():
-                other = box.getSelectedObject()
-                if other is None:
-                    raise ValueError('Choose a dataset for the input "%s".' % port)
+            along = [other for other in map(orsObj, self.ticked()) if other is not None]
+            extra = {port: box.getSelectedObject() for port, box in self.extra_inputs.items()}
+            self.launch(channel, along, self.operator, self.form.values(), extra)
+        except (ValueError, OSError) as exc:
+            self.complain(str(exc))
+
+    def launch(self, channel, along, operator, form_values, extra=None):
+        """Run an operator on a channel and those along with it. Raises if it can't start."""
+        angles = C.get_angles(channel)
+        kinds = {p['name']: p['type'] for p in operator.spec.get('inputs') or []}
+        if angles is None and (kinds.get('volume') == 'TiltSeries' or operator.label[0] == '3'):
+            raise ValueError('This operator needs tilt angles. Enter first:last, such as '
+                             '-90:90, or choose a file.')
+        for port, other in (extra or {}).items():
+            if other is None:
+                raise ValueError('Choose a dataset for the input "%s".' % port)
+        before, history = C.get_geometry(channel), C.get_history(channel)
+        if history is not None:
+            # Without the check of P.operator_step: a step with two inputs is history, too.
+            history = history + [{'operator': operator.key, 'label': operator.label, 'parameters': {
+                k: v for k, v in form_values.items()
+                if not (k in P.CARRIED and v == before.get(k, ''))}}]
+        folder = self.new_folder(operator.key)
+        try:
+            values = O.fill_run_files(operator, form_values, folder)
+            inputs = {operator.ports[0]: C.export([channel, *along], folder / 'data',
+                                                  operator.ports[0], angles)}
+            for port, other in (extra or {}).items():
                 inputs[port] = C.export([other], folder / 'data', port, C.get_angles(other))
             (folder / 'settings.json').write_text(json.dumps(
                 {'operator': operator.label, 'dataset': channel.getTitle(), 'parameters': values},
                 indent=1), encoding='utf-8')
             self.start({'action': 'run', 'operator': str(operator.path), 'parameters': values,
-                        'inputs': inputs}, folder, operator=operator, values=values,
-                       before=C.get_geometry(channel),
-                       steps=C.get_steps(channel) + [operator.label.split()[0]])
-        except (ValueError, OSError) as exc:
-            if folder is not None and self.process is None:
+                        'inputs': inputs}, folder, operator=operator, values=values, before=before,
+                       steps=C.get_steps(channel) + [operator.label.split()[0]], history=history)
+        except (ValueError, OSError):
+            if self.process is None:
                 shutil.rmtree(folder, ignore_errors=True)
-            self.complain(str(exc))
+            raise
 
     def start(self, job, folder, **context):
         env = O.worker_environment(self.operators)
@@ -331,10 +373,13 @@ class MainForm(OrsAbstractWindow):
                       ['-W', 'ignore', str(Path(__file__).with_name('worker.py')), str(path)])
 
     def set_busy(self, busy):
+        busy = busy or self.pipeline.current is not None  # also between two steps
+        self.pipeline.run_button.setEnabled(not busy)
         self.run_button.setEnabled(not busy and self.operator is not None)
         self.open_button.setEnabled(not busy)
         self.cancel_button.setEnabled(busy)
-        self.cancel_button.setText('Cancel')
+        for button in (self.cancel_button, self.pipeline.cancel_button):
+            button.setText('Cancel')
 
     def read_output(self):
         if self.process is not None:
@@ -347,7 +392,8 @@ class MainForm(OrsAbstractWindow):
             return
         if self.cancel_button.text() == 'Cancel':
             (self.job['folder'] / 'cancel').touch()
-            self.cancel_button.setText('Stop now')
+            for button in (self.cancel_button, self.pipeline.cancel_button):
+                button.setText('Stop now')
             self.write('Canceling...\n')
         else:
             self.kill()
@@ -362,16 +408,18 @@ class MainForm(OrsAbstractWindow):
             self.write('Could not start Python: %s\n' % self.process.errorString())
             self.process = None
             self.set_busy(False)
+            self.pipeline.fail('Python did not start.')
 
     def finished(self, code, _status):
         self.read_output()
         job, self.process = self.job, None
         self.set_busy(False)
         folder, stopped = job['folder'], (job['folder'] / 'cancel').exists()
+        made = None
         try:
             result = folder / 'data' / 'result.json'
             if code == 0 and result.is_file():
-                self.import_result(job, json.loads(result.read_text(encoding='utf-8')))
+                made = self.import_result(job, json.loads(result.read_text(encoding='utf-8')))
             elif not stopped:
                 self.write('Failed.\n')
         except Exception:                                # e.g. out of memory: say it in the panel
@@ -381,6 +429,10 @@ class MainForm(OrsAbstractWindow):
             shutil.rmtree(folder / 'data', ignore_errors=True)
             if job['action'] == 'load':
                 shutil.rmtree(folder, ignore_errors=True)
+        if made and not stopped:
+            self.pipeline.step_done(made)
+        else:
+            self.pipeline.fail('canceled.' if stopped else 'see the messages below.')
 
     def import_result(self, job, items):
         made = []
@@ -398,6 +450,8 @@ class MainForm(OrsAbstractWindow):
                     C.shape_of(channel)))
             if job['action'] == 'run':
                 C.set_steps(channel, job['steps'])
+                if job['history'] is not None:
+                    C.set_history(channel, job['history'])
             DatasetHelper.setDerivedNew(channel)
             channel.publish()
             made.append(channel)
@@ -418,8 +472,10 @@ class MainForm(OrsAbstractWindow):
                                    else QtCore.Qt.CheckState.Unchecked)
                 if ticked:
                     self.along.scrollToItem(item)
+        return made
 
     def cleanup(self):
+        self.pipeline.current = None
         if self.process is not None:
             process = self.process
             process.finished.disconnect()

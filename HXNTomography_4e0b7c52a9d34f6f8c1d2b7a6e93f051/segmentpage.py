@@ -3,10 +3,38 @@ from ORSModel.ors import Channel
 from PyQt6 import QtCore, QtWidgets as W
 
 
+def segment(channel, settings):
+    """Make and publish what the settings (see pipeline.SEGMENT_DEFAULTS) ask for."""
+    from . import segmentation as G
+    lower, upper = settings['lower'], settings['upper']
+    if lower == 'otsu':
+        lower = G.otsu(channel)
+    roi = G.threshold(channel, channel.getMinimumValue() if lower is None else lower,
+                      channel.getMaximumValue() if upper is None else upper, settings['smallest'])
+    if settings['make'] == 'roi':
+        return 'Created "%s"' % _publish(roi, channel.getTitle() + ' - ROI')
+    try:
+        labels = (G.label(roi) if settings['make'] == 'pieces' else
+                  G.separate(roi, settings['distance'], channel if settings['dark_gaps'] else None))
+    finally:
+        roi.deleteObject()
+    labels.assignDefaultColors()
+    title = _publish(labels, '%s - %s' % (channel.getTitle(), settings['make']))
+    return 'Created "%s" with %d objects' % (title, labels.getLabelCount())
+
+
+def _publish(item, title):
+    item.setTitle(title)
+    item.publish()
+    return title
+
+
 class SegmentPage(W.QWidget):
 
     def __init__(self, channel_box):
         super().__init__()
+        self.add_to_pipeline = None                      # set by the main form
+        self.otsu_text = None
         self.channel_box = channel_box
         layout = W.QVBoxLayout(self)
         form = W.QFormLayout()
@@ -45,17 +73,27 @@ class SegmentPage(W.QWidget):
         self.method.currentIndexChanged.connect(lambda i: self.distance.setValue((5, 2)[i]))
         form.addRow('Separate at', self.method)
         for text, tip, action in (
-                ('Create ROI', 'Everything between the limits', self.make_roi),
+                ('Create ROI', 'Everything between the limits', lambda: self.make('roi')),
                 ('Label connected pieces', 'MultiROI with one label per connected piece',
-                 self.make_labels),
+                 lambda: self.make('pieces')),
                 ('Separate touching objects', 'MultiROI from a watershed',
-                 self.make_separated),
+                 lambda: self.make('separated')),
                 ('Segmentation Wizard (AI)...', 'Dragonfly\'s own tool: paint examples and train',
                  self.open_wizard)):
             button = W.QPushButton(text)
             button.setToolTip(tip)
             button.clicked.connect(lambda _, a=action: self.attempt(a))
             layout.addWidget(button)
+        add = W.QPushButton('Add to pipeline')
+        add.setToolTip('Adds one of these with the settings above as the next pipeline step. '
+                       'An Otsu limit is worked out again for each volume.')
+        menu = W.QMenu(add)
+        for text, make in (('Create ROI', 'roi'), ('Label connected pieces', 'pieces'),
+                           ('Separate touching objects', 'separated')):
+            menu.addAction(text).triggered.connect(lambda _, m=make: self.attempt(
+                lambda: self.add_to_pipeline(self.settings(m))))
+        add.setMenu(menu)
+        layout.addWidget(add)
         self.message = W.QLabel()
         self.message.setWordWrap(True)
         layout.addWidget(self.message)
@@ -89,55 +127,30 @@ class SegmentPage(W.QWidget):
     def use_otsu(self):
         def work():
             from . import segmentation as G
-            self.lower.setText('%.6g' % G.otsu(self.channel()))
+            self.otsu_text = '%.6g' % G.otsu(self.channel())
+            self.lower.setText(self.otsu_text)
             self.upper.clear()
         self.attempt(work)
 
-    def _limit(self, edit, otherwise):
+    @staticmethod
+    def _limit(edit):
         text = edit.text().strip()
         try:
-            return float(text) if text else float(otherwise)
+            return float(text) if text else None
         except ValueError:
             raise ValueError('Not a number: %s' % text) from None
 
-    def _roi(self):
-        from . import segmentation as G
-        channel = self.channel()
-        if not self.lower.text().strip() and not self.upper.text().strip():
+    def settings(self, make):
+        lower, upper = self._limit(self.lower), self._limit(self.upper)
+        if lower is None and upper is None:
             raise ValueError('Enter a limit, or click Otsu.')
-        return channel, G.threshold(channel, self._limit(self.lower, channel.getMinimumValue()),
-                                    self._limit(self.upper, channel.getMaximumValue()),
-                                    self.smallest.value())
+        if self.lower.text() == self.otsu_text:
+            lower = 'otsu'
+        return {'make': make, 'lower': lower, 'upper': upper, 'smallest': self.smallest.value(),
+                'distance': self.distance.value(), 'dark_gaps': self.method.currentIndex() == 1}
 
-    @staticmethod
-    def _publish(item, title):
-        item.setTitle(title)
-        item.publish()
-        return title
-
-    def make_roi(self):
-        channel, roi = self._roi()
-        return 'Created "%s"' % self._publish(roi, channel.getTitle() + ' - ROI')
-
-    def _make_multi(self, function, suffix):
-        channel, roi = self._roi()
-        try:
-            labels = function(roi)
-        finally:
-            roi.deleteObject()
-        labels.assignDefaultColors()
-        title = self._publish(labels, channel.getTitle() + suffix)
-        return 'Created "%s" with %d objects' % (title, labels.getLabelCount())
-
-    def make_labels(self):
-        from . import segmentation as G
-        return self._make_multi(G.label, ' - pieces')
-
-    def make_separated(self):
-        from . import segmentation as G
-        return self._make_multi(lambda roi: G.separate(
-            roi, self.distance.value(), self.channel() if self.method.currentIndex() else None),
-            ' - separated')
+    def make(self, make):
+        return segment(self.channel(), self.settings(make))
 
     def open_wizard(self):
         name = 'OrsSegmentationWizard_9d380f1a93c611e9ac0ec86000a21918'

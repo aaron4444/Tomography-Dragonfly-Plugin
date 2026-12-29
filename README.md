@@ -1,11 +1,12 @@
 # HXN Tomography for Dragonfly
 
-A plugin for Dragonfly 3D World that adds a panel with two tabs:
+A plugin for Dragonfly 3D World that adds a panel with three tabs:
 
 - **Reconstruct** runs the pre-processing (1.x), alignment (2.x) and reconstruction (3.x) operators of
   [Tomviz-HXN-Functions](https://github.com/aaron4444/Tomviz-HXN-Functions) on Dragonfly datasets:
   SART/SIRT + TV and RESIRE with a tilted axis, ToMoBAR, PFITRE, projection matching and more.
 - **Segment** turns a volume into a ROI or MultiROI with Dragonfly's own functions.
+- **Pipeline** chains steps of both, saves them as a file and runs them in one go.
 
 The operators are not copied into this repository. The panel reads them from your
 Tomviz-HXN-Functions folder and runs them in their own pixi environments, outside Dragonfly's Python.
@@ -56,6 +57,26 @@ work with the dataset: later steps read the axis file and transforms from there.
 
 **Segmentation Wizard (AI)...** opens Dragonfly's own wizard with the chosen volume, for data that a
 threshold can't separate. It may need its own Dragonfly license.
+
+## Pipeline
+
+1. Collect the steps: set up an operator and click **Add to pipeline** (nothing has to run yet), or
+   choose a finished dataset under Reconstruct and click **Take from dataset** in the Pipeline tab.
+   The Segment tab has its own **Add to pipeline**.
+2. Drag steps to change their order, untick those to skip, double-click to change settings.
+3. **Save** writes a `.json` file that also works for other datasets and on other computers.
+4. Choose the dataset, and tick others to process along, under Reconstruct. Then **Run pipeline**.
+
+- The axis file and transforms are not stored: each step gets those that the steps before it found.
+  A file you chose yourself is stored with its full path.
+- Several reconstructions in a row all start from the last aligned tilt series, to compare them.
+  Segmentation goes on with the newest volume, only the chosen dataset, not those along with it.
+- A limit that came from **Otsu** is worked out again for each volume. A typed limit stays.
+- If a step fails, the run stops and the finished datasets stay. Fix the step, untick the finished
+  ones and run again.
+- **Check the settings that belong to one scan** before you use a pipeline on another, such as the
+  angle offset and scaling of 2.2.
+- Operators that need a second dataset (1.6, 1.7, 1.8, 3.9b) can't be part of a pipeline.
 
 ## Not included
 

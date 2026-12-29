@@ -5,7 +5,7 @@ import numpy as np
 from ORSModel import createChannelFromNumpyArray
 
 ANGLES, GEOMETRY, ARRAY = 'HXN_TILT_ANGLES', 'HXN_GEOMETRY', 'HXN_ARRAY'
-STEPS = 'HXN_STEPS'
+STEPS, HISTORY = 'HXN_STEPS', 'HXN_HISTORY'
 
 
 def shape_of(channel):
@@ -45,6 +45,16 @@ def get_steps(channel):
 
 def set_steps(channel, steps):
     channel.setUserInfo(STEPS, json.dumps(steps))
+
+
+def get_history(channel):
+    """The same steps with their settings, or None if the settings of some are not known."""
+    history = _info(channel, HISTORY) or []
+    return history if len(history) == len(get_steps(channel)) else None
+
+
+def set_history(channel, history):
+    channel.setUserInfo(HISTORY, json.dumps(history))
 
 
 def array_name(channel):
