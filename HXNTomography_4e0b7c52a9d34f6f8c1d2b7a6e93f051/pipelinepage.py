@@ -20,6 +20,7 @@ class PipelinePage(W.QWidget):
         super().__init__()
         self.main = main
         self.current = None                              # the run in progress
+        self.notes = ()                                  # about the loaded pipeline
         layout = W.QVBoxLayout(self)
         self.start_label = W.QLabel()
         self.start_label.setWordWrap(True)
@@ -122,7 +123,11 @@ class PipelinePage(W.QWidget):
         item.setCheckState(UNCHECKED if step.get('skip') else CHECKED)
         self.list.addItem(item)
         self.show_second()
-        self.message.setText('\n'.join(['%d steps' % self.list.count(), *P.warnings(self.steps())]))
+        self.show_notes()
+
+    def show_notes(self):
+        self.message.setText('\n'.join(['%d steps' % self.list.count(),
+                                        *P.warnings(self.steps()), *self.notes]))
 
     def show_second(self):
         """The chooser for a second dataset only when a ticked step needs one."""
@@ -134,12 +139,13 @@ class PipelinePage(W.QWidget):
 
     def replace(self, steps, notes=()):
         self.list.clear()
+        self.notes = tuple(notes)
         for step in steps:
             self.add(step)
-        self.message.setText('\n'.join([self.message.text(), *notes]))
 
     def clear(self):
         self.list.clear()
+        self.notes = ()
         self.message.clear()
         self.show_second()
 
@@ -178,7 +184,7 @@ class PipelinePage(W.QWidget):
             step['parameters'] = {k: v for k, v in form.values().items()
                                   if not (k in carried and not v)}
             self._fill(item, step)
-            self.message.setText('\n'.join(P.warnings(self.steps())))
+            self.show_notes()
 
     def take(self):
         channel = self.main.channel()
@@ -271,6 +277,7 @@ class PipelinePage(W.QWidget):
         start = [channel.getGUID(), *main.ticked()]
         self.current = {'steps': steps, 'next': 0, 'series': start, 'latest': start,
                         'second': second}
+        self.list.setCurrentRow(-1)                      # Dragonfly's style hides its tick when off
         self.set_running(True)
         self.advance()
 
