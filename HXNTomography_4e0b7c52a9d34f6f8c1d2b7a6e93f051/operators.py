@@ -1,5 +1,6 @@
 """The operators, tilt angles and environment. No Qt and no Dragonfly in here."""
 import csv
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -7,14 +8,18 @@ from pathlib import Path
 import numpy as np
 
 SETTINGS = Path.home() / '.hxn_tomography_dragonfly.json'
-SECTIONS = ('1', '2', '3')              # pre-processing, alignment, reconstruction
-HIDDEN = ('code_dir',)                  # filled in by setup_operators.py
+SECTIONS = ('1', '2', '3', '5')         # pre-processing, alignment, reconstruction, superlattice
+HIDDEN = ('code_dir', 'plugin_dir')     # filled in by setup_operators.py, or at the start of a run
 OWN = Path(__file__).with_name('own_operators')     # comes with the plugin
 FIRST = 'ReconstructTiltedTV'
 
 # Files an operator can write. Blank fields get a name in the folder of the run.
 RUN_FILES = {'output_dir': '', 'save_dir': '', 'save_transforms': 'transforms.npy',
              'save_report': 'report.json', 'diagnostics_png': 'diagnostics.png'}
+# Files that a superlattice step hands on to the next ones
+HANDED = {'lattice.npz': 'lattice_file', 'sites.npz': 'sites_file'}
+# The steps after these go on with their volume; the other superlattice steps only look at it.
+NEW_VOLUME = ('SuperlatticeLattice', 'SuperlatticeAlign')
 # These neither move nor turn the frames, or keep the axis they were given.
 KEEP_GEOMETRY = ('NormalizeProjections', 'NormalizeFrameSums', 'CleanTiltSeries', 'SCUNetDenoise',
                  'NAFNetRestore', 'ProbeDeconvolution', 'SelfAbsorption', 'FuseModalities',
@@ -51,6 +56,7 @@ class Operator:
         self.uses_code = any(p['name'] == 'code_dir' for p in self.spec.get('parameters', []))
         self.ports = [p['name'] for p in self.spec.get('inputs') or [{'name': 'volume'}]]
         self.env = self.spec.get('tomviz_pipeline_env')
+        self.superlattice = self.label.startswith('5')
 
 
 def find_operators(repo):
@@ -121,6 +127,39 @@ def geometry_after(operator, values, folder, before, shape):
         if (folder / name).is_file():
             out['transforms_file'] = str(folder / name)
     return {k: v for k, v in out.items() if v not in ('', None)}
+
+
+def handed_on(folder):
+    """Lattice and sites that a superlattice step left in its folder."""
+    return {name: str(Path(folder) / file) for file, name in HANDED.items()
+            if (Path(folder) / file).is_file()}
+
+
+def own_values(operator, repo, operators):
+    """Settings of the operators in own_operators that are not in the form, and the environment."""
+    values, env = {}, None
+    if operator.path.parent == OWN:
+        if operator.uses_code:
+            values['code_dir'] = str(Path(repo) / 'tomo_recon')
+        if any(p['name'] == 'plugin_dir' for p in operator.spec['parameters']):
+            values['plugin_dir'] = str(OWN)
+        other = operator.spec.get('environment_of')
+        if other:
+            path = Path(repo) / 'local-operators' / (other + '.json')
+            if path.is_file():
+                env = json.loads(path.read_text(encoding='utf-8')).get('tomviz_pipeline_env')
+            if not env:
+                raise ValueError('%s needs the environment of %s: see the README of '
+                                 'Tomviz-HXN-Functions.' % (operator.label, other))
+    return values, env
+
+
+def fingerprint(operator):
+    """Short hash of the code that runs, to tell later if it has changed."""
+    files = [operator.path, operator.path.with_suffix('.py')]
+    if operator.superlattice:
+        files.append(OWN / 'superlattice.py')
+    return hashlib.sha256(b''.join(f.read_bytes().replace(b'\r\n', b'\n') for f in files)).hexdigest()[:16]
 
 
 # ---------------------------------------------------------------- tilt angles

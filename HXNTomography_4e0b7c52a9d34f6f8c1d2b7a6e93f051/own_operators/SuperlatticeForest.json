@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 2,
+  "name": "SuperlatticeForest",
+  "label": "5.5 Superlattice: Segment Gold, Matrix and Pores (random forest)",
+  "description": "The random forest of 4.9 (like Weka), trained on the particles that 5.3 found, and on clear matrix and pores between them. Trains on one half of the volume and is tested on the other. Gives 1 matrix, 2 particle, 3 pore.",
+  "supportsCancel": true,
+  "inputs": [
+    {
+      "name": "volume",
+      "type": "ImageData"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "classes",
+      "type": "ImageData"
+    }
+  ],
+  "parameters": [
+    {
+      "name": "size",
+      "label": "Size for the filters (nm)",
+      "type": "double",
+      "default": 14.0,
+      "minimum": 1.0,
+      "maximum": 500.0,
+      "precision": 1
+    },
+    {
+      "name": "smallest",
+      "label": "Smallest particle (voxels)",
+      "type": "int",
+      "default": 12,
+      "minimum": 1,
+      "maximum": 100000
+    },
+    {
+      "name": "samples",
+      "label": "Training voxels for each class",
+      "type": "int",
+      "default": 40000,
+      "minimum": 100,
+      "maximum": 1000000
+    },
+    {
+      "name": "trees",
+      "label": "Trees",
+      "type": "int",
+      "default": 60,
+      "minimum": 5,
+      "maximum": 500
+    },
+    {
+      "name": "seed",
+      "label": "Random seed",
+      "type": "int",
+      "default": 0,
+      "minimum": 0,
+      "maximum": 1000000
+    },
+    {
+      "name": "lattice_file",
+      "label": "Lattice file (from 5.1)",
+      "type": "file",
+      "default": "",
+      "description": "Filled in from the step before."
+    },
+    {
+      "name": "sites_file",
+      "label": "Sites file (from 5.3)",
+      "type": "file",
+      "default": "",
+      "description": "Filled in from the step before."
+    },
+    {
+      "name": "save_dir",
+      "label": "Folder for the forest (blank: folder of the run)",
+      "type": "directory",
+      "default": ""
+    },
+    {
+      "name": "code_dir",
+      "label": "Code folder (tomo_recon)",
+      "type": "directory",
+      "default": ""
+    },
+    {
+      "name": "plugin_dir",
+      "label": "Plugin folder",
+      "type": "directory",
+      "default": ""
+    }
+  ],
+  "environment_of": "RandomForestSegmentation"
+}

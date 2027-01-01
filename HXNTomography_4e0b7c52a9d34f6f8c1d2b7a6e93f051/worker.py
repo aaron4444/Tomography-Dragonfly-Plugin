@@ -65,6 +65,11 @@ def load(job):
         if stack.ndim != 3:
             raise ValueError('Expected a 3D TIFF stack, got shape %s' % (stack.shape,))
         data = Dataset({path.stem: stack.transpose(2, 1, 0)}, path.stem)
+    elif path.suffix.lower() in ('.mrc', '.rec', '.map'):
+        stack, spacing = read_mrc(path)
+        data = Dataset({path.stem: stack.transpose(2, 1, 0)}, path.stem)
+        data.spacing = spacing
+        print('Voxel size %s nm' % ', '.join('%.4g' % v for v in spacing))
     else:
         from tomviz_pipeline.io.emd import load_dataset
         data = load_dataset(path)
@@ -73,6 +78,26 @@ def load(job):
     print('%s: %s, arrays %s' % (path.name, data.active_scalars.shape,
                                  ', '.join(data.scalars_names)))
     return [('volume', data)]
+
+
+def read_mrc(path):
+    """(array z, y, x; voxel size x, y, z in nm). Lengths in MRC files are in angstrom."""
+    import struct
+    with open(path, 'rb') as f:
+        h = f.read(1024)
+    order = '>' if h[212:214] == b'\x11\x11' else '<'
+    nx, ny, nz, mode = struct.unpack(order + '4i', h[:16])
+    types = {0: 'i1', 1: 'i2', 2: 'f4', 6: 'u2', 12: 'f2'}
+    if mode not in types or min(nx, ny, nz) < 1:
+        raise ValueError('This kind of MRC file is not supported (mode %d)' % mode)
+    kind, low, high = types[mode], *struct.unpack(order + '2f', h[76:84])
+    if mode == 0 and high > 127:            # FIB-SEM programs write unsigned bytes
+        kind = 'u1'
+    extra = struct.unpack(order + 'i', h[92:96])[0]
+    a = np.memmap(path, np.dtype(order + kind), 'r', 1024 + extra, (nz, ny, nx))
+    cells, size = struct.unpack(order + '3i', h[28:40]), struct.unpack(order + '3f', h[40:52])
+    spacing = [s / m / 10 if m > 0 and s > 0 else 1.0 for s, m in zip(size, cells)]
+    return a, spacing
 
 
 def dataset(spec):
@@ -108,7 +133,8 @@ def run(job):
     register_builtins()
     path = Path(job['operator'])
     spec = json.loads(path.read_text(encoding='utf-8'))
-    env = spec.pop('tomviz_pipeline_env', None) or sys.prefix
+    spec.pop('environment_of', None)
+    env = job.get('environment') or spec.pop('tomviz_pipeline_env', None) or sys.prefix
     folders = [env] + [os.path.join(env, *p) for p in (('Library', 'bin'), ('Scripts',), ('bin',))]
     os.environ['PATH'] = os.pathsep.join(folders + [SYSTEM_PATH])
     node = ScriptableNode(spec, path.with_suffix('.py').read_text(encoding='utf-8'))
@@ -161,6 +187,8 @@ def run(job):
 
 def main():
     job = json.loads(Path(sys.argv[1]).read_text(encoding='utf-8'))
+    for name in ('TEMP', 'TMP'):             # the temporary files go away with the folder, also if stopped
+        os.environ[name] = job['folder']
     start = time.time()
     outputs = load(job) if job['action'] == 'load' else run(job)
     write_result(job['folder'], outputs)

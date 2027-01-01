@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 2,
+  "name": "SuperlatticeSites",
+  "label": "5.3 Superlattice: Sites, Vacancies and q4/q6",
+  "description": "Looks at every site of the lattice and decides if it has a particle, sorts the sites into framework and vacancy networks, and tests if the vacancies are ordered. Also finds the particles without the lattice, and their q4 and q6. Gives a map: 1 particle on the framework, 2 particle on a network, 3 empty framework site, 4 empty network site. The tables are in the folder of the run.",
+  "supportsCancel": true,
+  "inputs": [
+    {
+      "name": "volume",
+      "type": "ImageData"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "sites",
+      "type": "ImageData"
+    }
+  ],
+  "parameters": [
+    {
+      "name": "size",
+      "label": "Width of a particle in the image (nm)",
+      "type": "double",
+      "default": 14.0,
+      "description": "At half height, including the blur.",
+      "minimum": 1.0,
+      "maximum": 500.0,
+      "precision": 1
+    },
+    {
+      "name": "reach",
+      "label": "Search around each site (nm)",
+      "type": "double",
+      "default": 14.0,
+      "minimum": 1.0,
+      "maximum": 500.0,
+      "precision": 1
+    },
+    {
+      "name": "threshold",
+      "label": "Threshold for a particle (0 = find)",
+      "type": "double",
+      "default": 0.0,
+      "description": "0 takes the minimum between the two groups, empty and filled.",
+      "minimum": 0.0,
+      "maximum": 1000000000.0,
+      "precision": 3
+    },
+    {
+      "name": "filled",
+      "label": "Ordered region: at least this share of sites filled",
+      "type": "double",
+      "default": 0.65,
+      "minimum": 0.0,
+      "maximum": 1.0,
+      "precision": 2
+    },
+    {
+      "name": "off",
+      "label": "Ordered region: at most this share off the lattice",
+      "type": "double",
+      "default": 0.12,
+      "minimum": 0.0,
+      "maximum": 1.0,
+      "precision": 2
+    },
+    {
+      "name": "lattice_file",
+      "label": "Lattice file (from 5.1)",
+      "type": "file",
+      "default": "",
+      "description": "Filled in from the step before."
+    },
+    {
+      "name": "save_dir",
+      "label": "Folder for the tables (blank: folder of the run)",
+      "type": "directory",
+      "default": ""
+    },
+    {
+      "name": "code_dir",
+      "label": "Code folder (tomo_recon)",
+      "type": "directory",
+      "default": ""
+    },
+    {
+      "name": "plugin_dir",
+      "label": "Plugin folder",
+      "type": "directory",
+      "default": ""
+    }
+  ]
+}

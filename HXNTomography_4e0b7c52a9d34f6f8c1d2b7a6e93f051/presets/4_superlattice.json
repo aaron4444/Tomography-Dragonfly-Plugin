@@ -1,0 +1,62 @@
+{
+ "format": "HXN Tomography pipeline",
+ "version": 1,
+ "name": "Superlattice: vacancies and SAXS",
+ "note": "For a volume (not a tilt series) with bright particles on a body-centered lattice in a darker matrix, such as gold in silica from FIB-SEM. First set the gray values of the matrix in 5.1. 5.3 tests whether the vacancies are ordered; its tables, and the SAXS curve of 5.4, are in the run folders. For a comparison with SAXS, double-click 5.4 and choose the measured curve.",
+ "steps": [
+  {
+   "operator": "SuperlatticeLattice",
+   "label": "5.1 Superlattice: Grain and Lattice (Fourier)",
+   "parameters": {
+    "voxel": 4.0,
+    "gray_low": 45.0,
+    "gray_high": 88.0,
+    "edge": 0.0,
+    "multiple": 2,
+    "save_dir": ""
+   }
+  },
+  {
+   "operator": "SuperlatticeAlign",
+   "label": "5.2 Superlattice: Align to the Lattice",
+   "parameters": {
+    "voxel": 4.0,
+    "save_dir": ""
+   }
+  },
+  {
+   "operator": "SuperlatticeSites",
+   "label": "5.3 Superlattice: Sites, Vacancies and q4/q6",
+   "parameters": {
+    "size": 14.0,
+    "reach": 14.0,
+    "threshold": 0.0,
+    "filled": 0.65,
+    "off": 0.12,
+    "save_dir": ""
+   }
+  },
+  {
+   "operator": "SuperlatticeSAXS",
+   "label": "5.4 Superlattice: SAXS Curve and k-Space",
+   "parameters": {
+    "diameter": 10.0,
+    "measured": "",
+    "measured_unit": 0,
+    "save_dir": ""
+   }
+  },
+  {
+   "operator": "SuperlatticeForest",
+   "label": "5.5 Superlattice: Segment Gold, Matrix and Pores (random forest)",
+   "parameters": {
+    "size": 14.0,
+    "smallest": 12,
+    "samples": 40000,
+    "trees": 60,
+    "seed": 0,
+    "save_dir": ""
+   }
+  }
+ ]
+}

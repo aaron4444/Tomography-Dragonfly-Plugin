@@ -28,7 +28,7 @@ changes the folder. To remove the plugin, delete `HXNTomography_4e0b...` from
 
 ## Reconstruct
 
-1. **Open EMD, HDF5 or TIFF** brings in every array with its angles and pixel size. Or choose a
+1. **Open EMD, HDF5 or TIFF** (also MRC) brings in every array with its angles and pixel size. Or choose a
    dataset that is already in Dragonfly and enter its angles: `-90:90` (evenly spaced), a list, or a
    file (`.txt`, `.npy`, or `.csv` with a column Theta, Angle or Tilt). Slices (Z) are the tilts.
 2. Tick datasets under **Process along** to align them exactly like the chosen one.
@@ -98,6 +98,7 @@ your own version.
 | XRF | 1.2b Clean, 2.2 MLL fix (off), 2.3 Pre-alignment, 2.9 Projection Matching, 3.1 Accelerated SIRT, ROI (off) |
 | Phase only | 1.2b Clean, 2.2 MLL fix (off), 2.4 Align Stack, 2.9 Projection Matching (axis tilt up to about 1 degree), 3.1 Accelerated SIRT, ROI (off) |
 | XRF and phase, registered | 1.0 Match XRF and Phase, then the steps of XRF for all of them together |
+| Superlattice: vacancies and SAXS | 5.1 to 5.5, see below. For a volume, not a tilt series |
 
 - **2.2 is off** because its angle offset and scaling belong to one beamtime. For MLL data,
   double-click it, enter your values and tick it.
@@ -110,11 +111,38 @@ your own version.
   center of mass is a poor guide. In tests, phase alone aligned well on a chip but not on a sample of
   nanoparticle lattices, where the registered preset worked. Check the result of "Phase only" by eye.
 
+## Particle superlattices (5.1 to 5.5)
+
+For a volume, such as FIB-SEM, with bright particles in a darker matrix. The particle positions must
+lie on a body-centered grid; vacancies may be ordered over a larger cell.
+
+| Step | What it does | Leaves in its run folder |
+|---|---|---|
+| 5.1 Grain and Lattice | masks the grain, finds the lattice from the 3D Fourier transform, follows its bending | `lattice.npz` |
+| 5.2 Align to the Lattice | turns the lattice axes onto x, y and z | `lattice.npz` |
+| 5.3 Sites, Vacancies, q4/q6 | decides for every site if it has a particle; sorts sites into framework and vacancy networks; tests if the vacancies are ordered | `sites.csv`, `particles.csv`, `summary.json` |
+| 5.4 SAXS Curve and k-Space | averages the Fourier transform over all directions; compares with a measured curve if you give one | `saxs.csv`, `saxs.png` |
+| 5.5 Segment Gold, Matrix and Pores | random forest (as 4.9), trained on the particles of 5.3 | `forest.npz`, `summary.json` |
+
+Set the gray values of the matrix in 5.1 first. Everything else can stay as it is for 10 to 20 nm
+particles. 5.5 needs the `segment` environment of Tomviz-HXN-Functions. The edge that 5.1 prints is
+the spacing of the grid of positions. If the vacancies are ordered, the lattice constant is a
+multiple of it, which 5.3 prints.
+
+## Run a pipeline again without Dragonfly
+
+    python replay.py PIPELINE.json DATA.mrc --results FOLDER
+
+runs the same steps with the same code as the panel. Use the Python of the `tomobar` environment.
+`FOLDER\record.json` holds the SHA-256 of the data, every setting, a fingerprint of the code of each
+step, and the results. Pipelines with a Segment step or a second dataset need the panel.
+
 ## Not included
 
 - The interactive panels (such as the side-by-side comparison in 3.8). The operators run with the
   settings you enter.
-- The segmentation (4.x) and other (5.x) operators of Tomviz-HXN-Functions.
+- The segmentation (4.x) and other (5.x) operators of Tomviz-HXN-Functions. Steps 5.1 to 5.5 here are
+  the plugin's own.
 - The Scan button of 2.2: enter the values of the stage fit yourself.
 - Scan IDs: 1.0 and 1.6 to 1.8 match images by tilt angle.
 

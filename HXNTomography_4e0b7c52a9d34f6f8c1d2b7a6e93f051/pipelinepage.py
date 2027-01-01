@@ -6,6 +6,7 @@ from ORSModel import orsObj
 from PyQt6 import QtCore, QtWidgets as W
 
 from . import channels as C
+from . import operators as O
 from . import pipeline as P
 from .parameterform import ParameterForm
 from .segmentpage import segment
@@ -324,7 +325,8 @@ class PipelinePage(W.QWidget):
             return
         if made:
             run['latest'] = [c.getGUID() for c in made]
-            if C.get_angles(made[0]) is not None:
+            operator = self.operator(run['steps'][run['next']])
+            if C.get_angles(made[0]) is not None or (operator and operator.key in O.NEW_VOLUME):
                 run['series'] = run['latest']
         run['next'] += 1
         QtCore.QTimer.singleShot(0, self.advance)        # after the finished step has cleaned up

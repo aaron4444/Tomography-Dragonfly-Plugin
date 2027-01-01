@@ -9,7 +9,7 @@ from pathlib import Path
 from . import operators as O
 
 FORMAT = 'HXN Tomography pipeline'
-CARRIED = ('axis_file', 'transforms_file')
+CARRIED = ('axis_file', 'transforms_file', 'lattice_file', 'sites_file')
 SECOND = ('phase',)                     # second inputs that are chosen in the Pipeline tab
 PRESETS = Path(__file__).with_name('presets')
 SEGMENT = {'roi': 'ROI', 'pieces': 'Label connected pieces', 'separated': 'Separate touching objects'}

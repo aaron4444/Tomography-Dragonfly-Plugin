@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 2,
+  "name": "SuperlatticeAlign",
+  "label": "5.2 Superlattice: Align to the Lattice",
+  "description": "Turns the volume so that the lattice axes lie along x, y and z, without bending it, on cubic voxels. Gives the volume and hands the turned lattice on. Painting classes in 4.9b is easier on this volume.",
+  "supportsCancel": true,
+  "inputs": [
+    {
+      "name": "volume",
+      "type": "ImageData"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "volume",
+      "type": "ImageData"
+    }
+  ],
+  "parameters": [
+    {
+      "name": "voxel",
+      "label": "Voxel size (nm)",
+      "type": "double",
+      "default": 4.0,
+      "minimum": 0.5,
+      "maximum": 50.0,
+      "precision": 2
+    },
+    {
+      "name": "lattice_file",
+      "label": "Lattice file (from 5.1)",
+      "type": "file",
+      "default": "",
+      "description": "Filled in from the step before."
+    },
+    {
+      "name": "save_dir",
+      "label": "Folder for the lattice (blank: folder of the run)",
+      "type": "directory",
+      "default": ""
+    },
+    {
+      "name": "plugin_dir",
+      "label": "Plugin folder",
+      "type": "directory",
+      "default": ""
+    }
+  ]
+}

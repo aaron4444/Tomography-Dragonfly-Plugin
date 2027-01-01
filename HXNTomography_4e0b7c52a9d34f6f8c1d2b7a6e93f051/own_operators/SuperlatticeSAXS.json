@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 2,
+  "name": "SuperlatticeSAXS",
+  "label": "5.4 Superlattice: SAXS Curve and k-Space",
+  "description": "Averages the 3D Fourier transform of the grain over all directions, as SAXS of a powder does, and does the same for the particle positions of 5.3. Compares with the same number of vacancies at random sites. Writes a table with q and a plot, with a measured curve if you give one. The dataset is k-space (logarithm of the intensity); its length unit is 1/um, not nm.",
+  "supportsCancel": true,
+  "inputs": [
+    {
+      "name": "volume",
+      "type": "ImageData"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "kspace",
+      "type": "ImageData"
+    }
+  ],
+  "parameters": [
+    {
+      "name": "diameter",
+      "label": "Diameter of the gold particles (nm)",
+      "type": "double",
+      "default": 10.0,
+      "description": "Only for the form factor in the curve from the positions.",
+      "minimum": 0.5,
+      "maximum": 500.0,
+      "precision": 1
+    },
+    {
+      "name": "measured",
+      "label": "Measured SAXS curve (optional)",
+      "type": "file",
+      "default": "",
+      "description": "Text with two columns, q and intensity."
+    },
+    {
+      "name": "measured_unit",
+      "label": "Unit of the measured q",
+      "type": "enumeration",
+      "default": 0,
+      "options": [
+        {
+          "1/nm": 0
+        },
+        {
+          "1/angstrom": 1
+        }
+      ]
+    },
+    {
+      "name": "lattice_file",
+      "label": "Lattice file (from 5.1)",
+      "type": "file",
+      "default": "",
+      "description": "Filled in from the step before."
+    },
+    {
+      "name": "sites_file",
+      "label": "Sites file (from 5.3)",
+      "type": "file",
+      "default": "",
+      "description": "Filled in from the step before."
+    },
+    {
+      "name": "save_dir",
+      "label": "Folder for the table (blank: folder of the run)",
+      "type": "directory",
+      "default": ""
+    },
+    {
+      "name": "plugin_dir",
+      "label": "Plugin folder",
+      "type": "directory",
+      "default": ""
+    }
+  ]
+}

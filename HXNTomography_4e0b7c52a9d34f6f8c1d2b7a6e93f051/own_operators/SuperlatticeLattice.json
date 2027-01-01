@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 2,
+  "name": "SuperlatticeLattice",
+  "label": "5.1 Superlattice: Grain and Lattice (Fourier)",
+  "description": "For a volume (such as FIB-SEM) with bright particles on a body-centered lattice in a darker matrix. Masks the grain, finds the lattice from the spots of its 3D Fourier transform, and measures how the lattice is bent. Gives the volume in smaller size; the next steps go on with it. Saves the lattice for them.",
+  "supportsCancel": true,
+  "inputs": [
+    {
+      "name": "volume",
+      "type": "ImageData"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "volume",
+      "type": "ImageData"
+    }
+  ],
+  "parameters": [
+    {
+      "name": "voxel",
+      "label": "Work with voxels of about (nm)",
+      "type": "double",
+      "default": 4.0,
+      "description": "Whole voxels are averaged up to this size. At least three should fit across a particle.",
+      "minimum": 0.5,
+      "maximum": 50.0,
+      "precision": 2
+    },
+    {
+      "name": "gray_low",
+      "label": "Grain: darkest gray value",
+      "type": "double",
+      "default": 45.0,
+      "description": "Gray value of the grain averaged over 32 nm. The mask is the largest piece between the two values.",
+      "minimum": -1000000000.0,
+      "maximum": 1000000000.0,
+      "precision": 2
+    },
+    {
+      "name": "gray_high",
+      "label": "Grain: brightest gray value",
+      "type": "double",
+      "default": 88.0,
+      "minimum": -1000000000.0,
+      "maximum": 1000000000.0,
+      "precision": 2
+    },
+    {
+      "name": "edge",
+      "label": "Cell edge of the body-centered lattice (nm, 0 = find)",
+      "type": "double",
+      "default": 0.0,
+      "description": "Nearest neighbors are 0.87 of this apart.",
+      "minimum": 0.0,
+      "maximum": 1000.0,
+      "precision": 2
+    },
+    {
+      "name": "multiple",
+      "label": "Repeating unit, in cells",
+      "type": "int",
+      "default": 2,
+      "description": "2 looks for vacancies that are ordered over two cells.",
+      "minimum": 1,
+      "maximum": 3
+    },
+    {
+      "name": "save_dir",
+      "label": "Folder for the lattice (blank: folder of the run)",
+      "type": "directory",
+      "default": ""
+    },
+    {
+      "name": "plugin_dir",
+      "label": "Plugin folder",
+      "type": "directory",
+      "default": ""
+    }
+  ]
+}

@@ -23,7 +23,7 @@ from .pipelinepage import PipelinePage
 from .segmentpage import SegmentPage
 
 PLUGIN = 'HXNTomography_4e0b7c52a9d34f6f8c1d2b7a6e93f051'
-GEOMETRY = ('rotation_axis', 'axis_file', 'transforms_file')
+GEOMETRY = ('rotation_axis', *P.CARRIED)
 
 
 class MainForm(OrsAbstractWindow):
@@ -294,7 +294,7 @@ class MainForm(OrsAbstractWindow):
 
     def open_file(self):
         path = W.QFileDialog.getOpenFileName(
-            self, 'Open', '', 'Tomography (*.emd *.h5 *.hdf5 *.tif *.tiff);;All files (*)')[0]
+            self, 'Open', '', 'Tomography (*.emd *.h5 *.hdf5 *.tif *.tiff *.mrc *.rec *.map);;All files (*)')[0]
         if path:
             try:
                 self.start({'action': 'load', 'path': path}, self.new_folder('open'))
@@ -333,17 +333,19 @@ class MainForm(OrsAbstractWindow):
         folder = self.new_folder(operator.key)
         try:
             values = O.fill_run_files(operator, form_values, folder)
-            if operator.path.parent == O.OWN and operator.uses_code:
-                values['code_dir'] = str(Path(self.settings['repo']) / 'tomo_recon')
+            extra_values, environment = O.own_values(operator, self.settings['repo'], self.operators)
+            values.update(extra_values)
             inputs = {operator.ports[0]: C.export([channel, *along], folder / 'data',
                                                   operator.ports[0], angles)}
             for port, other in (extra or {}).items():
                 inputs[port] = C.export([other], folder / 'data', port, C.get_angles(other))
             (folder / 'settings.json').write_text(json.dumps(
-                {'operator': operator.label, 'dataset': channel.getTitle(), 'parameters': values},
+                {'operator': operator.label, 'dataset': channel.getTitle(), 'parameters': values,
+                 'code': O.fingerprint(operator)},
                 indent=1), encoding='utf-8')
             self.start({'action': 'run', 'operator': str(operator.path), 'parameters': values,
-                        'inputs': inputs}, folder, operator=operator, values=values, before=before,
+                        'inputs': inputs, 'environment': environment}, folder, operator=operator,
+                       values=values, before=before, source=channel.getGUID(),
                        steps=C.get_steps(channel) + [operator.label.split()[0]], history=history)
         except (ValueError, OSError):
             if self.process is None:
@@ -446,6 +448,9 @@ class MainForm(OrsAbstractWindow):
                 if item['port'] != 'volume':
                     title += ' (%s)' % item['port']
             channel = C.create(item, title)
+            superlattice = job['action'] == 'run' and job['operator'].superlattice
+            if superlattice and job['operator'].key in O.NEW_VOLUME:
+                C.set_geometry(channel, dict(O.handed_on(job['folder']), shape=list(C.shape_of(channel))))
             if job['action'] == 'run' and item['angles']:
                 C.set_geometry(channel, O.geometry_after(
                     job['operator'], job['values'], job['folder'], job['before'],
@@ -460,7 +465,13 @@ class MainForm(OrsAbstractWindow):
             if job['action'] == 'run' and not item['angles']:
                 self.segment.choose(channel)             # a volume: ready to segment
             self.write('Created "%s"\n' % title)
-        if made and (made[0].getUserInfo(C.ANGLES) or job['action'] == 'load'):
+        new_volume = job['action'] == 'run' and job['operator'].key in O.NEW_VOLUME
+        if job['action'] == 'run' and job['operator'].superlattice and not new_volume:
+            source = orsObj(job['source'])                # the next step finds the sites with its volume
+            if source is not None:
+                C.set_geometry(source, dict(C.get_geometry(source), **O.handed_on(job['folder']),
+                                            shape=list(C.shape_of(source))))
+        if made and (made[0].getUserInfo(C.ANGLES) or job['action'] == 'load' or new_volume):
             self.channel_box.updateComboBox()            # go on with the new tilt series
             self.channel_box.selectObject(made[0])
         self.channel_changed()
